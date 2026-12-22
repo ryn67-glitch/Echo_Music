@@ -1,0 +1,243 @@
+// Design tokens for Echo. Every color in the UI comes from here: switching the
+// accent changes highlights, buttons, progress bars, icons and gradients only.
+
+export global Palette {
+    // Accent is set by the app; derived values recompute automatically.
+    in property <color> accent: #a855f7;
+    in property <color> accent-2: #c026d3;
+    in property <float> glow-strength: 0.65;
+    in property <bool> effects: true;
+    in property <bool> animations: true;
+
+    // Base surfaces: black-violet premium range.
+    out property <color> bg: #08070d;
+    out property <color> bg-soft: #0c0a14;
+    out property <color> surface: #12101b;
+    out property <color> surface-2: #17141f;
+    out property <color> surface-3: #1e1b2a;
+    out property <color> elevated: #221f2e;
+    out property <color> hover: #ffffff0d;
+    out property <color> pressed: #ffffff14;
+    out property <color> border: #ffffff0f;
+    out property <color> border-strong: #ffffff1f;
+
+    out property <color> text: #f1eefb;
+    out property <color> text-2: #b3aec6;
+    out property <color> text-3: #837d99;
+    out property <color> text-4: #57516b;
+
+    // Accent composited onto surfaces: selection and soft zones.
+    out property <color> accent-soft: accent.with-alpha(0.16);
+    out property <brush> accent-brush: @linear-gradient(135deg, accent, accent-2);
+    out property <color> accent-softer: accent.with-alpha(0.08);
+    out property <color> accent-line: accent.with-alpha(0.45);
+    out property <color> accent-text: accent.mix(#ffffff, 0.35);
+    out property <color> accent-glow: effects ? accent.with-alpha(0.5 * glow-strength) : #000000.with-alpha(0.17);
+    out property <color> on-accent: #0b0710;
+
+    out property <color> danger: #ff6a7a;
+    out property <color> success: #3ddc97;
+
+    // Radii and sizes: one scale for the whole interface.
+    out property <length> r-sm: 8px;
+    out property <length> r-md: 12px;
+    out property <length> r-lg: 16px;
+    out property <length> r-xl: 20px;
+    out property <length> sidebar: 236px;
+    out property <length> topbar: 64px;
+
+    out property <duration> anim: animations ? 180ms : 0ms;
+}
+
+// Accent presets offered by the picker. Rust fills these at startup and the
+// picker reads them back; keeping the list here means one source of truth.
+export global AccentPresets {
+    in-out property <[string]> ids: [];
+    in-out property <[string]> names: [];
+    in-out property <[color]> colors: [];
+    in-out property <[color]> colors-2: [];
+}
+
+// One accent swatch in the picker row.
+export component Swatch inherits Rectangle {
+    in property <color> fill;
+    in property <color> fill-2;
+    in property <bool> active: false;
+    callback clicked();
+
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background: @linear-gradient(135deg, fill 0%, fill-2 100%);
+    border-width: active ? 2px : 1px;
+    border-color: active ? Palette.text : Palette.border-strong;
+    drop-shadow-blur: active && Palette.effects ? 12px * Palette.glow-strength : 0px;
+    drop-shadow-color: fill.with-alpha(0.6);
+    animate border-color, border-width { duration: Palette.anim; }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Round primary button (play/pause, player navigation).
+export component RoundButton inherits Rectangle {
+    in property <bool> tinted;
+    in property <brush> tint;
+    in property <string> glyph;
+    in property <image> icon;
+    in property <bool> primary: false;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <length> btn-size: 36px;
+    in property <length> glyph-size: 15px;
+    /// Треугольные глифы (`▶`, `◀`) оптически легче круглого фона: сдвиг
+    /// возвращает их в центр круга.
+    in property <length> glyph-shift-x: 0px;
+    callback clicked();
+
+    width: btn-size;
+    height: btn-size;
+    border-radius: btn-size / 2;
+    background: tinted ? tint : primary
+        ? (area.pressed ? Palette.accent.mix(#000000, 0.18)
+           : area.has-hover ? Palette.accent.mix(#ffffff, 0.12) : Palette.accent-brush)
+        : active ? Palette.accent-soft
+        : (area.pressed ? Palette.pressed : area.has-hover ? Palette.surface-3 : Palette.surface-2);
+    border-width: primary ? 0px : 1px;
+    border-color: active ? Palette.accent-line : Palette.border;
+    opacity: enabled ? 1.0 : 0.4;
+    drop-shadow-blur: primary && Palette.effects ? 16px * Palette.glow-strength : 0px;
+    drop-shadow-color: Palette.accent-glow;
+    drop-shadow-offset-y: primary && Palette.effects ? 4px * Palette.glow-strength : 0px;
+    animate background, border-color, opacity { duration: Palette.anim; }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.primary : Image {
+        source: root.glyph == "\u{25B6}" ? @image-url("play.svg") : @image-url("pause.svg");
+        width: root.btn-size * 0.48; height: self.width;
+        colorize: Palette.on-accent;
+    }
+    if !root.primary && root.icon == @image-url("") : Text {
+        x: root.glyph-shift-x;
+        width: 100%;
+        height: 100%;
+        text: root.glyph;
+        color: root.primary ? Palette.on-accent : root.active ? Palette.accent-text : Palette.text-2;
+        font-size: root.glyph-size;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if !root.primary && root.icon != @image-url("") : Image {
+        source: root.icon;
+        width: root.btn-size * 0.48;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        colorize: root.active ? Palette.accent-text : Palette.text-2;
+    }
+}
+
+// Sidebar menu entry: icon and label, active highlight in accent.
+export component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 38px;
+    border-radius: Palette.r-sm;
+    background: active ? Palette.accent-soft : area.has-hover ? Palette.hover : transparent;
+    animate background { duration: Palette.anim; }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 11px;
+        Rectangle {
+            width: 3px;
+            height: 16px;
+            border-radius: 2px;
+            background: root.active ? Palette.accent : transparent;
+            drop-shadow-blur: root.active && Palette.effects ? 8px * Palette.glow-strength : 0px;
+            drop-shadow-color: Palette.accent-glow;
+            animate background { duration: Palette.anim; }
+        }
+        if root.glyph == "" : Rectangle {
+            width: 18px;
+            Image {
+                source: root.icon;
+                width: 18px; height: 18px;
+                y: (parent.height - self.height) / 2;
+                colorize: root.active ? Palette.accent-text : Palette.text-3;
+            }
+        }
+        if root.glyph != "" : Text {
+            text: root.glyph;
+            color: root.active ? Palette.accent-text : Palette.text-3;
+            font-size: 15px;
+            width: 18px;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            animate color { duration: Palette.anim; }
+        }
+        Text {
+            text: root.label;
+            color: root.active ? Palette.text : Palette.text-2;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            animate color { duration: Palette.anim; }
+        }
+    }
+}
+
+// Icon button for the header and toolbars.
+export component IconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <image> icon;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <length> btn-size: 34px;
+    in property <length> glyph-size: 15px;
+    callback clicked();
+
+    width: btn-size;
+    height: btn-size;
+    border-radius: Palette.r-sm;
+    background: active ? Palette.accent-soft
+        : (area.pressed ? Palette.pressed : area.has-hover ? Palette.surface-3 : transparent);
+    border-width: active ? 1px : 0px;
+    border-color: Palette.accent-line;
+    opacity: enabled ? 1.0 : 0.4;
+    animate background, opacity { duration: Palette.anim; }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.icon != @image-url("") : Image {
+        source: root.icon; width: root.btn-size * 0.52; height: root.btn-size * 0.52;
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        colorize: root.active ? Palette.accent-text : Palette.text-2;
+    }
+    if root.icon == @image-url("") : Text {
+        text: root.glyph;
+        color: root.active ? Palette.accent-text : Palette.text-2;
+        font-size: root.glyph-size;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
